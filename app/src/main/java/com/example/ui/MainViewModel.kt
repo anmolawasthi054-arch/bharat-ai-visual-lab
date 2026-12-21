@@ -25,6 +25,7 @@ import com.example.engine.OLabsExperiment
 import com.example.engine.UpgradeDecision
 import com.example.engine.SciMathEngine
 import com.example.engine.SnapTo3DAiService
+import com.example.engine.UnitCinemaSaga
 import com.example.engine.VivaAiService
 import com.example.engine.VivaSessionData
 import com.example.engine.VoiceDirector
@@ -545,6 +546,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repository.saveSnapshot(entity)
             _gamification.value = gamificationMgr.awardXp(25)
             showToast(if (isHindi) "ऑफ़लाइन वॉल्ट में सेव! (+25 XP)" else "Saved Offline to Revision Vault (+25 XP)!")
+        }
+    }
+
+    fun saveUnitRevisionCard(saga: UnitCinemaSaga) {
+        val isHindi = _uiState.value.language == AppLanguage.HINDI
+        val firstSim = saga.chapters.first().simId
+        val entity = VaultEntity(
+            simId = firstSim.name,
+            customTitle = if (isHindi) saga.titleHi else saga.titleEn,
+            paramsEncoded = VaultRepository.encodeParams(NcertCatalog.defaultParams(firstSim)),
+            headlineResult = if (isHindi) saga.examWeightageHi else saga.examWeightageEn,
+            viewMode = ViewMode.VIEW_3D.name
+        )
+        viewModelScope.launch {
+            repository.saveSnapshot(entity)
+            _gamification.value = gamificationMgr.awardXp(25)
+            showToast(
+                if (isHindi) "रिवीजन कार्ड ऑफ़लाइन सेव हुआ! (+25 XP)"
+                else "Unit Revision Card saved offline! (+25 XP)"
+            )
         }
     }
 

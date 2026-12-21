@@ -290,7 +290,8 @@ class MainActivity : ComponentActivity() {
                                 language = uiState.language,
                                 onBack = { vm.selectTab(AppRoute.HOME) },
                                 onOpenSim = { vm.openSimulation(it) },
-                                onSpeak = vm::speakNarration
+                                onSpeak = vm::speakNarration,
+                                onSaveRevisionCard = vm::saveUnitRevisionCard
                             )
                             AppRoute.BOARD_BOOSTER -> BoardBoosterScreen(
                                 language = uiState.language,

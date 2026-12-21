@@ -178,8 +178,12 @@ class SciMathEngineTest {
 
     @Test
     fun unitCinema_nameReactions_and_adminPinHash_workCleanly() {
-        assertEquals(5, com.example.engine.UnitCinemaCatalog.sagas.size)
-        assertTrue(com.example.engine.UnitCinemaCatalog.sagas.all { it.chapters.isNotEmpty() })
+        val sagas = com.example.engine.UnitCinemaCatalog.sagas
+        assertEquals(11, sagas.size)
+        assertTrue(sagas.all { it.chapters.isNotEmpty() })
+        assertTrue(sagas.all { it.flowChain.isNotBlank() && it.examWeightageEn.isNotBlank() && it.examWeightageHi.isNotBlank() })
+        assertTrue(sagas.all { it.shortNotesEn.isNotEmpty() && it.shortNotesHi.isNotEmpty() })
+        assertTrue(sagas.all { saga -> saga.chapters.all { it.weightageTag.isNotBlank() } })
         assertEquals(12, com.example.engine.NameReactionCatalog.reactions.size)
         assertTrue(com.example.engine.NameReactionCatalog.boardBlueprints.size >= 4)
 
