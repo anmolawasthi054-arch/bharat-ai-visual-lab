@@ -38,8 +38,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.local.VaultEntity
 import com.example.data.local.VaultRepository
+import com.example.engine.GamificationState
 import com.example.engine.MasteryCertificate
 import com.example.engine.NcertCatalog
+import com.example.ui.components.GoldenScratchRewardCard
 import com.example.model.AppLanguage
 import com.example.model.SimId
 import com.example.ui.theme.BiologyAmber
@@ -67,6 +69,10 @@ fun VaultScreen(
     onDelete: (Int) -> Unit,
     onShareCertificate: (MasteryCertificate) -> Unit = {},
     onDeleteCertificate: (String) -> Unit = {},
+    gamification: GamificationState = GamificationState(),
+    dailyTip: String = "",
+    onClaimScratchReward: () -> Unit = {},
+    onShareQrPoster: () -> Unit = {},
     onExploreLab: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -92,6 +98,20 @@ fun VaultScreen(
                     color = TextSecondary
                 )
             }
+        }
+
+        // Golden Milestone Scratch Reward Card & Real ZXing QR Study Poster
+        item {
+            GoldenScratchRewardCard(
+                gamification = gamification,
+                dailyTip = dailyTip.ifBlank {
+                    if (isHindi) "नियमित विज़ुअल अभ्यास और 3D वाइवा से फॉर्मूला रटना बंद करें!"
+                    else "Practice 3D visuals daily & take a Viva to master concepts without rote!"
+                },
+                isHindi = isHindi,
+                onClaimReward = onClaimScratchReward,
+                onShareQrPoster = onShareQrPoster
+            )
         }
 
         // Offline Verified 3D Practical Mastery Certificates

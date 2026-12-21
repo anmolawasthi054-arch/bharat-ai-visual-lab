@@ -20,10 +20,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -82,6 +87,13 @@ fun OwnerAdminScreen(
     onSetUpgradeDecision: (String, UpgradeDecision) -> Unit,
     onSetAuditDecision: (String, AuditDecision) -> Unit,
     onExportJson: () -> String,
+    onExportCsv: () -> String = { "" },
+    onSaveSheetsUrl: (String) -> Unit = {},
+    onSaveShareUrl: (String) -> Unit = {},
+    onSyncSheetsNow: () -> Unit = {},
+    onToggleQaItem: (String, Boolean) -> Unit = { _, _ -> },
+    onSaveBugNotes: (String) -> Unit = {},
+    onClearDemoData: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -94,6 +106,9 @@ fun OwnerAdminScreen(
     var tab by remember { mutableIntStateOf(0) } // 0=Controls, 1=Roadmap & Audit, 2=Content & Feedback
 
     var tickerDraft by remember(snapshot.tickerText) { mutableStateOf(snapshot.tickerText) }
+    var sheetsUrlDraft by remember(snapshot.sheetsWebhookUrl) { mutableStateOf(snapshot.sheetsWebhookUrl) }
+    var shareUrlDraft by remember(snapshot.sharePortalUrl) { mutableStateOf(snapshot.sharePortalUrl) }
+    var bugNotesDraft by remember(snapshot.deviceBugNotes) { mutableStateOf(snapshot.deviceBugNotes) }
     var newPinDraft by remember { mutableStateOf("") }
     var cSubject by remember { mutableStateOf("Chemistry") }
     var cTitle by remember { mutableStateOf("") }
@@ -119,9 +134,18 @@ fun OwnerAdminScreen(
                         color = ChampagneGold
                     )
                     Text(
-                        text = if (isHindi) "मॉड्यूल कंट्रोल, ऑडिट रोडमैप व बैकअप" else "Module Control, Upgrade Panel & Local Backup",
+                        text = if (isHindi) "मॉड्यूल कंट्रोल, Google Sheets सिंक व Micro-QA" else "Modules, Sheets Sync & Micro-QA",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
+                    )
+                }
+                Surface(color = GoldContainer, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, GoldBorder)) {
+                    Text(
+                        text = AdminStore.APP_VERSION_TAG,
+                        fontFamily = MonoFontFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChampagneGold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -197,15 +221,17 @@ fun OwnerAdminScreen(
             item {
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
-                        if (isHindi) "मॉड्यूल व टिकर" else "Modules & Ticker",
-                        if (isHindi) "रोडमैप व ऑडिट" else "Roadmap & Audit",
-                        if (isHindi) "कंटेंट व समीक्षा" else "Content & Feedback"
+                        if (isHindi) "मॉड्यूल व टिकर" else "Modules",
+                        if (isHindi) "सिंक व Micro-QA" else "Sync & QA",
+                        if (isHindi) "रोडमैप व ऑडिट" else "Roadmap",
+                        if (isHindi) "कंटेंट व समीक्षा" else "Content"
                     ).forEachIndexed { idx, label ->
                         FilterChip(
                             selected = tab == idx,
                             onClick = { tab = idx },
                             label = { Text(label) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = GoldContainer, selectedLabelColor = ChampagneGold)
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = GoldContainer, selectedLabelColor = ChampagneGold),
+                            modifier = Modifier.testTag("admin_tab_$idx")
                         )
                     }
                 }
@@ -293,6 +319,133 @@ fun OwnerAdminScreen(
                     }
                 }
                 1 -> {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = CardSlate), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, GoldBorder)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = if (isHindi) "Google Sheets / Webhook सिंक व QR लिंक" else "Google Sheets Webhook Sync & QR Link",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = ChampagneGold
+                                )
+                                OutlinedTextField(
+                                    value = sheetsUrlDraft,
+                                    onValueChange = { sheetsUrlDraft = it },
+                                    label = { Text("HTTPS Apps Script / Webhook URL") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_sheets_url_input")
+                                )
+                                OutlinedTextField(
+                                    value = shareUrlDraft,
+                                    onValueChange = { shareUrlDraft = it },
+                                    label = { Text(if (isHindi) "QR पोस्टर शेयर लिंक (App/GitHub URL)" else "QR Poster Link (App/GitHub URL)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_share_url_input")
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        onClick = {
+                                            onSaveSheetsUrl(sheetsUrlDraft)
+                                            onSaveShareUrl(shareUrlDraft)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = ElevatedSlate, contentColor = ChampagneGold),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(if (isHindi) "लिंक सेव करें" else "Save Links") }
+                                    Button(
+                                        onClick = {
+                                            onSaveSheetsUrl(sheetsUrlDraft)
+                                            onSyncSheetsNow()
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = LuxuryGold, contentColor = VoidObsidian),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).testTag("admin_sync_now_button")
+                                    ) {
+                                        Icon(Icons.Default.CloudUpload, null)
+                                        Text(if (isHindi) " सिंक" else " Sync")
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        onClick = {
+                                            val csv = onExportCsv()
+                                            val send = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/csv"
+                                                putExtra(Intent.EXTRA_SUBJECT, "Bharat AI Visual Lab CSV Report")
+                                                putExtra(Intent.EXTRA_TEXT, csv)
+                                            }
+                                            context.startActivity(Intent.createChooser(send, "Export CSV Report"))
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = ElevatedSlate, contentColor = VerifiedMint),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).testTag("admin_export_csv_button")
+                                    ) { Text(if (isHindi) "CSV रिपोर्ट" else "Export CSV") }
+                                    Button(
+                                        onClick = onClearDemoData,
+                                        colors = ButtonDefaults.buttonColors(containerColor = DangerRed.copy(alpha = 0.2f), contentColor = DangerRed),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).testTag("admin_clear_demo_button")
+                                    ) {
+                                        Icon(Icons.Default.DeleteSweep, null)
+                                        Text(if (isHindi) " डेटा साफ़" else " Clear Logs")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        val passCount = AdminStore.microQaItems.count { (k, _) -> snapshot.qaChecklist[k] == true }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (isHindi) "Micro-QA चेकलिस्ट (${AdminStore.APP_VERSION_TAG})" else "Micro-QA Checklist (${AdminStore.APP_VERSION_TAG})",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = VerifiedMint
+                            )
+                            Text(
+                                text = "$passCount / ${AdminStore.microQaItems.size} PASS",
+                                fontFamily = MonoFontFamily,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ChampagneGold
+                            )
+                        }
+                    }
+                    items(AdminStore.microQaItems, key = { it.first }) { (key, label) ->
+                        val checked = snapshot.qaChecklist[key] == true
+                        Surface(color = CardSlate, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (checked) VerifiedMint.copy(alpha = 0.5f) else SurfaceStroke)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { onToggleQaItem(key, it) },
+                                    colors = CheckboxDefaults.colors(checkedColor = VerifiedMint, checkmarkColor = VoidObsidian)
+                                )
+                                Text(label, color = if (checked) VerifiedMint else TextPrimary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                if (checked) Icon(Icons.Default.CheckCircle, null, tint = VerifiedMint, modifier = Modifier.padding(end = 8.dp))
+                            }
+                        }
+                    }
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = CardSlate), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, SurfaceStroke)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(if (isHindi) "डिवाइस बग लॉग नोट्स" else "Device-Wise Bug Log Notes", style = MaterialTheme.typography.titleSmall, color = ChampagneGold)
+                                OutlinedTextField(
+                                    value = bugNotesDraft,
+                                    onValueChange = { bugNotesDraft = it },
+                                    placeholder = { Text("e.g. Redmi 9A (2GB RAM): Lite mode 60fps smooth...") },
+                                    minLines = 2,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = { onSaveBugNotes(bugNotesDraft) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = LuxuryGold, contentColor = VoidObsidian),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) { Text(if (isHindi) "बग नोट सेव करें" else "Save Bug Log") }
+                            }
+                        }
+                    }
+                }
+                2 -> {
                     item {
                         Text(
                             text = if (isHindi) "अपग्रेड कंट्रोल पैनल (भाग 10)" else "Upgrade Options Control Panel (Part 10)",

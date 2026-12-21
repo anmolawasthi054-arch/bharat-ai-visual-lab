@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,7 +41,9 @@ import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
@@ -55,6 +62,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.engine.ExamMode
 import com.example.engine.NcertCatalog
+import com.example.ui.components.SimPreviewThumbnail
 import com.example.model.AppLanguage
 import com.example.model.SimId
 import com.example.model.SimulationMeta
@@ -115,13 +125,24 @@ fun HomeScreen(
     onOpenUnitCinema: () -> Unit = {},
     onOpenBoardBooster: (Int) -> Unit = {},
     onOpenGovtImpact: () -> Unit = {},
-    onOpenOwnerAdmin: () -> Unit = {},
+    onShareQrPoster: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isHindi = uiState.language == AppLanguage.HINDI
     val allCore = NcertCatalog.coreSimulations()
     val sims = allCore.filter {
         uiState.selectedSubjectFilter == null || it.subject == uiState.selectedSubjectFilter
+    }
+    val voiceSearchLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!said.isNullOrBlank()) {
+                onSearchChange(said)
+                onSearchSubmit(said)
+            }
+        }
     }
 
     LazyColumn(
@@ -131,9 +152,19 @@ fun HomeScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Prestigious National Initiative Header + Language & Gramin Data-Saver Toggles
+        // Prestigious Institutional Header (Original Brand — Tricolor-Inspired Hairline Ribbon)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(Color(0xFFFF9933)))
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(Color(0xFFF8FAFC)))
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().background(Color(0xFF138808)))
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -149,7 +180,7 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (isHindi) "NCERT आधारित 3D लर्निंग इंजन • PCMB" else "NCERT Grounded 3D Learning Engine • PCMB",
+                            text = if (isHindi) "NEP 2020 प्रेरित • स्वतंत्र निःशुल्क 3D लैब" else "NEP 2020 Inspired • Independent Free Lab",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                             maxLines = 1,
@@ -163,18 +194,8 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 Icons.Default.AccountBalance,
-                                contentDescription = "NEP 2020 & Govt Evaluation Report",
+                                contentDescription = "Settings, NEP 2020 & Owner Studio",
                                 tint = VerifiedMint
-                            )
-                        }
-                        androidx.compose.material3.IconButton(
-                            onClick = onOpenOwnerAdmin,
-                            modifier = Modifier.testTag("open_owner_admin_button")
-                        ) {
-                            Icon(
-                                Icons.Default.Lock,
-                                contentDescription = "Owner Admin Studio",
-                                tint = com.example.ui.theme.ChampagneGold
                             )
                         }
                         androidx.compose.material3.IconButton(
@@ -391,18 +412,37 @@ fun HomeScreen(
             }
         }
 
-        // Hero Cinematic Banner
+        // OLabs-Style Auto-Sliding Visual Feature Carousel Banner
         item {
+            val slides = androidx.compose.runtime.remember(isHindi) {
+                listOf(
+                    BannerSlide(R.drawable.img_lab_hero_1797791980391, "ANIMATIONS", "3D Visual Lab", "3D विज़ुअल लैब", onOpenSnap),
+                    BannerSlide(R.drawable.img_guruji_mentor, "VIDEO CINEMA", "Bharat Guruji", "भारत गुरुजी सिनेमा", onOpenUnitCinema),
+                    BannerSlide(R.drawable.img_domain_physics, "PHYSICS", "Mechanics & Optics", "भौतिकी प्रयोगशाला") { onSelectFilter(Subject.PHYSICS) },
+                    BannerSlide(R.drawable.img_domain_chemistry, "CHEMISTRY", "Reactions & Lab", "रसायन प्रयोगशाला") { onSelectFilter(Subject.CHEMISTRY) },
+                    BannerSlide(R.drawable.img_domain_biology, "BIOLOGY", "DNA & Life Science", "जीव विज्ञान 3D") { onSelectFilter(Subject.BIOLOGY) }
+                )
+            }
+            var slideIdx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(3500L)
+                    slideIdx = (slideIdx + 1) % slides.size
+                }
+            }
+            val cur = slides[slideIdx]
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(168.dp)
+                    .height(172.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(CardSlate)
+                    .clickable { cur.onTap() }
+                    .testTag("home_hero_carousel")
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_lab_hero_1797791980391),
-                    contentDescription = "3D Scientific simulation banner",
+                    painter = painterResource(id = cur.drawableRes),
+                    contentDescription = cur.headlineEn,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -412,8 +452,8 @@ fun HomeScreen(
                         .background(
                             Brush.horizontalGradient(
                                 colors = listOf(
-                                    VoidObsidian.copy(alpha = 0.92f),
-                                    VoidObsidian.copy(alpha = 0.60f),
+                                    VoidObsidian.copy(alpha = 0.88f),
+                                    VoidObsidian.copy(alpha = 0.38f),
                                     Color.Transparent
                                 )
                             )
@@ -422,45 +462,45 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(18.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Surface(
                         color = ChemistryEmeraldContainer.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, VerifiedMint.copy(alpha = 0.6f))
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Verified,
-                                contentDescription = null,
-                                tint = VerifiedMint,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = if (isHindi) "NCERT सत्यापित • 100% सटीक गणित" else "NCERT Locked • Zero-Error Math",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = VerifiedMint,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = if (isHindi) "कांसेप्ट को 3D मूवी\nकी तरह समझो!" else "See NCERT Concepts\nas 3D Movies",
+                            text = cur.tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VerifiedMint,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = if (isHindi) cur.headlineHi else cur.headlineEn,
                             style = MaterialTheme.typography.headlineMedium,
                             color = TextPrimary,
-                            maxLines = 2
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
                         )
-                        Text(
-                            text = if (isHindi) "360° घुमाएँ • स्लाइडर बदलें • हिंदी आवाज़ में सुनें" else "Drag 360° • Live Sliders • Hinglish Voice",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
+                        // Carousel Dots
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            slides.indices.forEach { i ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = if (i == slideIdx) 18.dp else 7.dp, height = 7.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(if (i == slideIdx) com.example.ui.theme.LuxuryGold else TextSecondary.copy(alpha = 0.5f))
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -542,19 +582,41 @@ fun HomeScreen(
                                 color = VerifiedMint
                             )
                         }
-                        Surface(
-                            onClick = onShareBadge,
-                            shape = RoundedCornerShape(12.dp),
-                            color = ElevatedSlate,
-                            border = BorderStroke(1.dp, com.example.ui.theme.GoldBorder),
-                            modifier = Modifier.testTag("share_badge_button")
-                        ) {
-                            Text(
-                                text = if (isHindi) "बैज शेयर" else "Share",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = com.example.ui.theme.ChampagneGold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                onClick = onShareQrPoster,
+                                shape = RoundedCornerShape(12.dp),
+                                color = com.example.ui.theme.GoldContainer,
+                                border = BorderStroke(1.dp, com.example.ui.theme.LuxuryGold),
+                                modifier = Modifier.testTag("home_qr_poster_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.QrCode2, contentDescription = "Share QR Study Poster", tint = com.example.ui.theme.ChampagneGold, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "QR",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = com.example.ui.theme.ChampagneGold
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = onShareBadge,
+                                shape = RoundedCornerShape(12.dp),
+                                color = ElevatedSlate,
+                                border = BorderStroke(1.dp, com.example.ui.theme.GoldBorder),
+                                modifier = Modifier.testTag("share_badge_button")
+                            ) {
+                                Text(
+                                    text = if (isHindi) "बैज शेयर" else "Share",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = com.example.ui.theme.ChampagneGold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
                     // XP progress bar
@@ -666,6 +728,24 @@ fun HomeScreen(
                             keyboardActions = KeyboardActions(onSearch = { onSearchSubmit(uiState.searchText) })
                         )
                         Button(
+                            onClick = {
+                                runCatching {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isHindi) "hi-IN" else "en-IN")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, if (isHindi) "प्रश्न बोलें (जैसे: u=30 angle=45 projectile)" else "Speak query (e.g. u=30 angle=45 projectile)")
+                                    }
+                                    voiceSearchLauncher.launch(intent)
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.LuxuryGold, contentColor = VoidObsidian),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                            modifier = Modifier.testTag("voice_search_button")
+                        ) {
+                            Icon(Icons.Default.Mic, contentDescription = "Speak numerical query")
+                        }
+                        Button(
                             onClick = { onSearchSubmit(uiState.searchText) },
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = PhysicsCyan, contentColor = VoidObsidian),
@@ -720,6 +800,150 @@ fun HomeScreen(
             }
         }
 
+        // Swayam Prabha-style "Browse by Domain" Visual Cards (Clean 3D Subject Artwork)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = if (isHindi) "विषय के अनुसार चुनें" else "Browse by Subject Domain",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 3.dp)
+                                .width(48.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(com.example.ui.theme.LuxuryGold)
+                        )
+                    }
+                    if (uiState.selectedSubjectFilter != null) {
+                        Surface(
+                            onClick = { onSelectFilter(null) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = ElevatedSlate,
+                            border = BorderStroke(1.dp, SurfaceStroke)
+                        ) {
+                            Text(
+                                text = if (isHindi) "सभी देखें" else "Show All",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = com.example.ui.theme.ChampagneGold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                val rows = Subject.entries.chunked(2)
+                rows.forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { subj ->
+                            val count = allCore.count { it.subject == subj }
+                            val selected = uiState.selectedSubjectFilter == subj
+                            val accent = subjectColor(subj)
+                            Card(
+                                onClick = { onSelectFilter(if (selected) null else subj) },
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = CardSlate),
+                                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) accent else SurfaceStroke),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("domain_card_${subj.name.lowercase()}")
+                            ) {
+                                Column {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(104.dp)
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = domainDrawable(subj)),
+                                            contentDescription = "${subj.titleHinglish} visual domain card",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(
+                                                            VoidObsidian.copy(alpha = 0.88f),
+                                                            VoidObsidian.copy(alpha = 0.35f),
+                                                            Color.Transparent
+                                                        )
+                                                    )
+                                                )
+                                        )
+                                        // Saffron-Gold count badge (Swayam Prabha style)
+                                        Surface(
+                                            color = com.example.ui.theme.LuxuryGold,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "$count",
+                                                fontFamily = MonoFontFamily,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = VoidObsidian,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (isHindi) subj.titleHindi else subj.titleHinglish,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 2,
+                                            modifier = Modifier
+                                                .align(Alignment.CenterStart)
+                                                .padding(start = 12.dp, end = 48.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(3.dp)
+                                            .background(accent)
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = if (selected) (if (isHindi) "चयनित ✓" else "Selected ✓") else (if (isHindi) "विवरण देखें" else "Read Details"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) accent else TextSecondary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = "»",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = com.example.ui.theme.LuxuryGold,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Subject Filter Chips
         item {
             Row(
@@ -760,134 +984,90 @@ fun HomeScreen(
             }
         }
 
-        // Simulation Cards
-        items(sims, key = { it.id.name }) { sim ->
-            SimulationCatalogCard(
-                sim = sim,
-                isHindi = isHindi,
-                onClick = { onOpenSim(sim.id) }
-            )
+        // OLabs-Style 2-Column Visual 3D Simulation Gallery (Rich Visuals, Minimal Text)
+        val simRows = sims.chunked(2)
+        items(simRows.size) { rowIdx ->
+            val pair = simRows[rowIdx]
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                pair.forEach { sim ->
+                    SimulationVisualTile(
+                        sim = sim,
+                        isHindi = isHindi,
+                        onClick = { onOpenSim(sim.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun SimulationCatalogCard(
+private fun SimulationVisualTile(
     sim: SimulationMeta,
     isHindi: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val accent = subjectColor(sim.subject)
-    val container = subjectContainer(sim.subject)
-
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clickable(onClick = onClick)
             .testTag("sim_card_${sim.id.name.lowercase()}"),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSlate),
         border = BorderStroke(1.dp, SurfaceStroke)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(112.dp)
             ) {
-                Surface(
-                    color = container,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Verified,
-                            contentDescription = null,
-                            tint = VerifiedMint,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "${sim.ncertClass} • ${sim.ncertPageRef}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = accent,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                Surface(
-                    color = ElevatedSlate,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = sim.examTag,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(container),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = subjectIcon(sim.subject),
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (isHindi) sim.titleHindi else sim.titleHinglish,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (isHindi) sim.subtitleHindi else sim.subtitleHinglish,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Open simulation",
-                    tint = accent,
-                    modifier = Modifier.size(22.dp)
+                SimPreviewThumbnail(
+                    simId = sim.id,
+                    accent = accent,
+                    modifier = Modifier.fillMaxSize()
                 )
+                Surface(
+                    color = VoidObsidian.copy(alpha = 0.82f),
+                    shape = RoundedCornerShape(7.dp),
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                ) {
+                    Text(
+                        text = sim.ncertClass.replace("Class ", "C"),
+                        fontFamily = MonoFontFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = com.example.ui.theme.ChampagneGold,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
-
-            Surface(
-                color = VoidObsidian,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(accent)
+            )
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = sim.primaryFormula,
-                    fontFamily = MonoFontFamily,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent.copy(alpha = 0.92f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    text = if (isHindi) sim.titleHindi else sim.titleHinglish,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -914,3 +1094,18 @@ fun subjectIcon(subject: Subject) = when (subject) {
     Subject.MATHEMATICS -> Icons.Default.Functions
     Subject.BIOLOGY -> Icons.Default.Biotech
 }
+
+fun domainDrawable(subject: Subject): Int = when (subject) {
+    Subject.PHYSICS -> R.drawable.img_domain_physics
+    Subject.CHEMISTRY -> R.drawable.img_domain_chemistry
+    Subject.MATHEMATICS -> R.drawable.img_domain_maths
+    Subject.BIOLOGY -> R.drawable.img_domain_biology
+}
+
+private data class BannerSlide(
+    val drawableRes: Int,
+    val tag: String,
+    val headlineEn: String,
+    val headlineHi: String,
+    val onTap: () -> Unit
+)

@@ -44,7 +44,7 @@ object MasterBooksMath {
             derivation = listOf(
                 DerivationStep("a = (m₂ − m₁)g / (m₁ + m₂)", "(${SciMathEngine.fmt(m2, 1)} − ${SciMathEngine.fmt(m1, 1)}) × $g / ${SciMathEngine.fmt(m1 + m2, 1)} = ${SciMathEngine.fmt(a)} m/s²"),
                 DerivationStep("T = 2m₁m₂g / (m₁ + m₂)", "2 × ${SciMathEngine.fmt(m1, 1)} × ${SciMathEngine.fmt(m2, 1)} × $g / ${SciMathEngine.fmt(m1 + m2, 1)} = ${SciMathEngine.fmt(tension)} N"),
-                DerivationStep("Check: m₁(g + a)", "T = ${SciMathEngine.fmt(m1 * (g + a))} N (0% Error ✓)")
+                DerivationStep("Check: m₁(g + a)", "T = ${SciMathEngine.fmt(m1 * (g + a))} N (Verified ✓)")
             )
         )
     }

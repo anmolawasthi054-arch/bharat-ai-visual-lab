@@ -25,6 +25,7 @@ import com.example.engine.OLabsExperiment
 import com.example.engine.UpgradeDecision
 import com.example.engine.SciMathEngine
 import com.example.engine.SnapTo3DAiService
+import com.example.engine.StudyPosterExporter
 import com.example.engine.UnitCinemaSaga
 import com.example.engine.VivaAiService
 import com.example.engine.VivaSessionData
@@ -253,6 +254,87 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportBackupJson(): String = adminStore.exportBackupJson()
+
+    fun exportCsvReport(): String = adminStore.exportCsvReport()
+
+    fun saveSheetsWebhookUrl(url: String) {
+        adminStore.saveSheetsWebhookUrl(url)
+        _adminSnapshot.value = adminStore.loadSnapshot()
+        showToast("Webhook URL saved.")
+    }
+
+    fun saveSharePortalUrl(url: String) {
+        adminStore.saveSharePortalUrl(url)
+        _adminSnapshot.value = adminStore.loadSnapshot()
+        showToast("QR Poster portal link saved.")
+    }
+
+    fun saveDeviceBugNotes(notes: String) {
+        adminStore.saveDeviceBugNotes(notes)
+        _adminSnapshot.value = adminStore.loadSnapshot()
+        showToast("Device QA notes saved offline.")
+    }
+
+    fun toggleQaItem(key: String, checked: Boolean) {
+        adminStore.toggleQaItem(key, checked)
+        _adminSnapshot.value = adminStore.loadSnapshot()
+    }
+
+    fun clearDemoData() {
+        adminStore.clearDemoData()
+        _adminSnapshot.value = adminStore.loadSnapshot()
+        showToast("Demo logs, feedback & custom notes cleared.")
+    }
+
+    fun syncToSheetsWebhook() {
+        val url = _adminSnapshot.value.sheetsWebhookUrl
+        val isHindi = _uiState.value.language == AppLanguage.HINDI
+        if (url.isBlank()) {
+            showToast(if (isHindi) "पहले HTTPS Webhook URL दर्ज करें।" else "Enter an HTTPS Webhook URL first.")
+            return
+        }
+        viewModelScope.launch {
+            val payload = adminStore.exportBackupJson()
+            adminStore.syncToSheetsWebhook(url, payload)
+                .onSuccess { code ->
+                    showToast(if (isHindi) "Google Sheet सिंक सफल! (HTTP $code)" else "Synced to Google Sheet! (HTTP $code)")
+                }
+                .onFailure { e ->
+                    Log.e(TAG, "Sheets webhook sync failed", e)
+                    adminStore.logError("Sync error: ${e.message}")
+                    _adminSnapshot.value = adminStore.loadSnapshot()
+                    showToast(if (isHindi) "सिंक विफल: ${e.message}" else "Sync failed: ${e.message}")
+                }
+        }
+    }
+
+    fun currentDailyTip(): String = gamificationMgr.currentDailyTip(_uiState.value.language == AppLanguage.HINDI)
+
+    fun claimDailyScratchReward() {
+        val already = _gamification.value.scratchClaimedToday
+        _gamification.value = gamificationMgr.claimDailyScratchReward(30)
+        val isHindi = _uiState.value.language == AppLanguage.HINDI
+        if (!already) {
+            showToast(if (isHindi) "गोल्डन कार्ड खुला! +30 Visual XP 🎉" else "Golden Card Unlocked! +30 Visual XP 🎉")
+        }
+    }
+
+    fun shareQrStudyPoster(context: Context) {
+        val isHindi = _uiState.value.language == AppLanguage.HINDI
+        runCatching {
+            StudyPosterExporter.shareStudyPoster(
+                context = context,
+                state = _gamification.value,
+                vaultCount = vaultSnapshots.value.size,
+                certCount = _certificates.value.size,
+                shareUrl = _adminSnapshot.value.sharePortalUrl,
+                isHindi = isHindi
+            )
+        }.onFailure { e ->
+            Log.e(TAG, "Failed to export QR study poster", e)
+            showToast(if (isHindi) "QR पोस्टर बनाने में त्रुटि।" else "Unable to share QR study poster.")
+        }
+    }
 
     fun toggleLanguage() {
         val next = if (_uiState.value.language == AppLanguage.HINGLISH) AppLanguage.HINDI else AppLanguage.HINGLISH

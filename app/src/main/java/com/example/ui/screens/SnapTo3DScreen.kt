@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.os.Build
 import android.provider.MediaStore
+import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.OfflineBolt
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -148,6 +152,18 @@ fun SnapTo3DScreen(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap ->
         if (bitmap != null) selectedBitmap = bitmap
+    }
+
+    // Zero-permission Hindi/Hinglish voice input (adapted from Laxmi Mobile Shop Voice AI flow)
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!said.isNullOrBlank()) {
+                questionText = said
+            }
+        }
     }
 
     Column(
@@ -282,6 +298,23 @@ fun SnapTo3DScreen(
                         Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(if (isHindi) "गैलरी चित्र" else "Diagram Img")
+                    }
+                    Button(
+                        onClick = {
+                            runCatching {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isHindi) "hi-IN" else "en-IN")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, if (isHindi) "प्रश्न या सूत्र बोलें..." else "Speak your question or formula...")
+                                }
+                                voiceLauncher.launch(intent)
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = LuxuryGold, contentColor = VoidObsidian),
+                        modifier = Modifier.testTag("snap_voice_mic_button")
+                    ) {
+                        Icon(Icons.Default.Mic, contentDescription = "Speak question", modifier = Modifier.size(20.dp))
                     }
                 }
 

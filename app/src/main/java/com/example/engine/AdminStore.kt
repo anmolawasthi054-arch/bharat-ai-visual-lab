@@ -1,12 +1,19 @@
 package com.example.engine
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 enum class ExamMode(val labelEn: String, val labelHi: String) {
     BOARD_10_12("Boards 10 & 12", "बोर्ड 10 & 12"),
@@ -52,11 +59,15 @@ data class StudentFeedbackItem(
 data class AdminSnapshot(
     val tickerText: String,
     val creatorCredit: String,
+    val sheetsWebhookUrl: String,
+    val sharePortalUrl: String,
+    val deviceBugNotes: String,
     val modules: List<ManagedModule>,
     val customItems: List<CustomContentItem>,
     val feedbacks: List<StudentFeedbackItem>,
     val upgradeDecisions: Map<String, UpgradeDecision>,
     val auditDecisions: Map<String, AuditDecision>,
+    val qaChecklist: Map<String, Boolean>,
     val errorLogs: List<String>
 )
 
@@ -69,9 +80,20 @@ class AdminStore(context: Context) {
     private val prefs = context.getSharedPreferences("bharat_admin_store", Context.MODE_PRIVATE)
 
     companion object {
+        const val APP_VERSION_TAG = "v0.2.0-lab-beta"
         private const val SALT = "bharat_visual_lab_dev_v1::"
         private const val DEFAULT_DEV_PIN_HASH = "" // Lazily seeded once from dev default below
         private const val DEFAULT_TICKER = "National Digital Initiative • NCERT-Grounded PCMB 3D Visual Engine • Free Core Learning"
+        private const val DEFAULT_SHARE_URL = "https://github.com/anmolawasthi054-arch/bharat-ai-visual-lab"
+
+        val microQaItems = listOf(
+            "offline_switch" to "Offline switch works smoothly without crash",
+            "voice_subtitle_overlap" to "Voice TTS & live subtitles do not overlap",
+            "touch_targets_48dp" to "All buttons & chips keep ≥ 48dp touch targets",
+            "low_end_fps" to "Lite Saver runs smoothly on ₹6,000 RAM phones",
+            "pin_hygiene" to "No default PIN shown in public UI / docs",
+            "pack_export_sync" to "JSON / CSV backup & QR poster export cleanly"
+        )
 
         val defaultModules = listOf(
             "board10" to ("Class 10 Board Learning" to "कक्षा 10 बोर्ड लर्निंग"),
@@ -154,16 +176,95 @@ class AdminStore(context: Context) {
         val audits = decodeEnumMap(prefs.getString("audit_map", "{}").orEmpty(), AuditDecision::valueOf)
         val logs = decodeStringList(prefs.getString("error_logs", "[]").orEmpty())
 
+        val sheetsUrl = prefs.getString("sheets_webhook_url", "").orEmpty()
+        val shareUrl = prefs.getString("share_portal_url", DEFAULT_SHARE_URL) ?: DEFAULT_SHARE_URL
+        val bugNotes = prefs.getString("device_bug_notes", "").orEmpty()
+        val qaMap = decodeBoolMap(prefs.getString("qa_checklist_map", "{}").orEmpty())
+
         return AdminSnapshot(
             tickerText = ticker,
             creatorCredit = credit,
+            sheetsWebhookUrl = sheetsUrl,
+            sharePortalUrl = shareUrl,
+            deviceBugNotes = bugNotes,
             modules = modules,
             customItems = customItems,
             feedbacks = feedbacks,
             upgradeDecisions = upgrades,
             auditDecisions = audits,
+            qaChecklist = qaMap,
             errorLogs = logs
         )
+    }
+
+    fun saveSheetsWebhookUrl(url: String) {
+        prefs.edit().putString("sheets_webhook_url", url.trim()).apply()
+    }
+
+    fun saveSharePortalUrl(url: String) {
+        prefs.edit().putString("share_portal_url", url.trim().ifBlank { DEFAULT_SHARE_URL }).apply()
+    }
+
+    fun saveDeviceBugNotes(notes: String) {
+        prefs.edit().putString("device_bug_notes", notes.trim()).apply()
+    }
+
+    fun toggleQaItem(key: String, checked: Boolean) {
+        val map = decodeBoolMap(prefs.getString("qa_checklist_map", "{}").orEmpty()).toMutableMap()
+        map[key] = checked
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v) }
+        prefs.edit().putString("qa_checklist_map", obj.toString()).apply()
+    }
+
+    fun clearDemoData() {
+        prefs.edit()
+            .remove("custom_items_json")
+            .remove("feedback_json")
+            .remove("error_logs")
+            .remove("device_bug_notes")
+            .apply()
+    }
+
+    fun exportCsvReport(): String {
+        val snap = loadSnapshot()
+        return buildString {
+            appendLine("Section,SubjectOrKey,TitleOrStatus,Value,Timestamp")
+            snap.feedbacks.forEach { fb ->
+                val cleanComment = fb.comment.replace(",", ";").replace("\n", " ")
+                appendLine("Feedback,${fb.rating}-star,Student,$cleanComment,${fb.timestamp}")
+            }
+            snap.customItems.forEach { item ->
+                val cleanTitle = item.title.replace(",", ";")
+                val cleanFormula = item.formulaOrCondition.replace(",", ";")
+                appendLine("CustomItem,${item.subject},$cleanTitle,$cleanFormula,")
+            }
+            microQaItems.forEach { (key, label) ->
+                val status = if (snap.qaChecklist[key] == true) "PASS" else "PENDING"
+                appendLine("MicroQA,$key,$status,${label.replace(",", ";")},$APP_VERSION_TAG")
+            }
+        }
+    }
+
+    suspend fun syncToSheetsWebhook(url: String, jsonPayload: String): Result<Int> = withContext(Dispatchers.IO) {
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("https://")) {
+            return@withContext Result.failure(IllegalArgumentException("Use a valid HTTPS Google Apps Script / Webhook URL."))
+        }
+        runCatching {
+            val client = OkHttpClient.Builder()
+                .connectTimeout(12, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build()
+            val body = jsonPayload.toRequestBody("application/json; charset=utf-8".toMediaType())
+            val req = Request.Builder().url(trimmed).post(body).build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException("HTTP ${resp.code}: ${resp.message}")
+                }
+                resp.code
+            }
+        }
     }
 
     fun saveTicker(text: String) {
@@ -251,11 +352,15 @@ class AdminStore(context: Context) {
         val snap = loadSnapshot()
         return JSONObject().apply {
             put("app", "Bharat AI Visual Lab")
+            put("version", APP_VERSION_TAG)
             put("exportedAt", Date().toString())
             put("ticker", snap.tickerText)
             put("creatorCredit", snap.creatorCredit)
+            put("sharePortalUrl", snap.sharePortalUrl)
+            put("deviceBugNotes", snap.deviceBugNotes)
             put("customItemsCount", snap.customItems.size)
             put("feedbackCount", snap.feedbacks.size)
+            put("qaPassed", snap.qaChecklist.count { it.value })
             put("disabledModules", JSONArray(snap.modules.filter { !it.enabled }.map { it.id }))
             put("customItems", JSONArray(snap.customItems.map {
                 JSONObject().apply {
@@ -316,6 +421,13 @@ class AdminStore(context: Context) {
             obj.keys().forEach { k ->
                 runCatching { put(k, parser(obj.getString(k))) }
             }
+        }
+    }.getOrDefault(emptyMap())
+
+    private fun decodeBoolMap(json: String): Map<String, Boolean> = runCatching {
+        val obj = JSONObject(json)
+        buildMap {
+            obj.keys().forEach { k -> put(k, obj.optBoolean(k, false)) }
         }
     }.getOrDefault(emptyMap())
 }

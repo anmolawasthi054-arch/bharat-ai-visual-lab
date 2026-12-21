@@ -216,7 +216,7 @@ fun SplashIntroScreen(
                 ) {
                     Icon(Icons.Default.Verified, contentDescription = null, tint = VerifiedMint, modifier = Modifier.size(16.dp))
                     Text(
-                        text = "NCERT Grounded • 0% Error • Offline Ready",
+                        text = "Verified Math Lock • Offline Safe Mode • v0.2.0",
                         style = MaterialTheme.typography.labelSmall,
                         color = VerifiedMint,
                         fontWeight = FontWeight.Bold

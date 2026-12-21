@@ -193,4 +193,22 @@ class SciMathEngineTest {
         assertEquals(h1, h2)
         assertTrue(h1 != h3 && h1.length == 64)
     }
+
+    @Test
+    fun qrStudyPoster_and_microQaChecklist_verifyCleanly() {
+        val qr = com.example.engine.StudyPosterExporter.buildQrMatrix("https://github.com/anmolawasthi054-arch/bharat-ai-visual-lab", 128)
+        assertEquals(128, qr.size)
+        assertEquals(128, qr[0].size)
+        val hasDark = qr.any { row -> row.any { it } }
+        val hasLight = qr.any { row -> row.any { !it } }
+        assertTrue(hasDark && hasLight)
+
+        assertEquals("v0.2.0-lab-beta", com.example.engine.AdminStore.APP_VERSION_TAG)
+        assertEquals(6, com.example.engine.AdminStore.microQaItems.size)
+        assertEquals(
+            com.example.engine.GamificationManager.dailyTipsEn.size,
+            com.example.engine.GamificationManager.dailyTipsHi.size
+        )
+        assertTrue(com.example.engine.GamificationManager.dailyTipsEn.isNotEmpty())
+    }
 }

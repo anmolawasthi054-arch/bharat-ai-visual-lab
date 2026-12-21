@@ -29,6 +29,7 @@ data class GamificationState(
     val xp: Int = 0,
     val streakDays: Int = 1,
     val dailySolvedToday: Boolean = false,
+    val scratchClaimedToday: Boolean = false,
     val simsCompleted: Int = 0,
     val rank: RankInfo = GamificationManager.rankForXp(0)
 )
@@ -54,11 +55,13 @@ class GamificationManager(context: Context) {
         }
         val xp = prefs.getInt("xp", 0)
         val solvedDay = prefs.getInt("daily_solved_day", 0)
+        val scratchDay = prefs.getInt("scratch_claimed_day", 0)
         val completed = prefs.getInt("sims_completed", 0)
         return GamificationState(
             xp = xp,
             streakDays = streak.coerceAtLeast(1),
             dailySolvedToday = solvedDay == today,
+            scratchClaimedToday = scratchDay == today,
             simsCompleted = completed,
             rank = rankForXp(xp)
         )
@@ -87,6 +90,24 @@ class GamificationManager(context: Context) {
         return current.copy(xp = newXp, dailySolvedToday = true, rank = rankForXp(newXp))
     }
 
+    fun claimDailyScratchReward(bonusXp: Int = 30): GamificationState {
+        val current = loadState()
+        if (current.scratchClaimedToday) return current
+        val today = todayKey()
+        val newXp = current.xp + bonusXp
+        prefs.edit()
+            .putInt("xp", newXp)
+            .putInt("scratch_claimed_day", today)
+            .apply()
+        return current.copy(xp = newXp, scratchClaimedToday = true, rank = rankForXp(newXp))
+    }
+
+    fun currentDailyTip(isHindi: Boolean): String {
+        val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        val tips = if (isHindi) dailyTipsHi else dailyTipsEn
+        return tips[day % tips.size]
+    }
+
     fun currentDailyChallenge(): DailyChallenge {
         val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         return challenges[day % challenges.size]
@@ -101,6 +122,20 @@ class GamificationManager(context: Context) {
         )
 
         fun rankForXp(xp: Int): RankInfo = ranks.lastOrNull { xp >= it.minXp } ?: ranks.first()
+
+        val dailyTipsEn = listOf(
+            "Projectile tip: Complementary angles (θ and 90°−θ) always give the exact same horizontal range R!",
+            "SN2 rule: Rate = k[Substrate][Nu⁻]; polar aprotic solvents boost speed & give 100% Walden inversion.",
+            "DNA Chargaff rule: Always count 3 H-bonds per GC pair and 2 H-bonds per AT pair.",
+            "Crystal Field trick: CN⁻/CO (Strong Field) pairs electrons in t₂g first for low-spin d⁶ complexes."
+        )
+
+        val dailyTipsHi = listOf(
+            "प्रक्षेप्य ट्रिक: पूरक कोण (θ व 90°−θ) हमेशा समान क्षैतिज परास R देते हैं!",
+            "SN2 नियम: गति = k[Substrate][Nu⁻]; 100% वाल्डेन व्युत्क्रमण होता है।",
+            "DNA चारगॉफ नियम: प्रत्येक GC में 3 और प्रत्येक AT में 2 H-बंध गिनें।",
+            "CFT ट्रिक: प्रबल लिगैंड (CN⁻/CO) पहले t₂g में इलेक्ट्रॉन युग्मित करते हैं।"
+        )
 
         val challenges = listOf(
             DailyChallenge(

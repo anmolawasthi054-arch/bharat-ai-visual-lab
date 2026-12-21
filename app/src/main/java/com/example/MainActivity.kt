@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenUnitCinema = vm::openUnitCinema,
                                 onOpenBoardBooster = vm::openBoardBooster,
                                 onOpenGovtImpact = vm::openGovtImpact,
-                                onOpenOwnerAdmin = vm::openOwnerAdmin
+                                onShareQrPoster = { vm.shareQrStudyPoster(context) }
                             )
                             AppRoute.BOOKS -> MasterBooksScreen(
                                 language = uiState.language,
@@ -242,6 +242,10 @@ class MainActivity : ComponentActivity() {
                                 onDelete = vm::deleteFromVault,
                                 onShareCertificate = { vm.shareCertificate(context, it) },
                                 onDeleteCertificate = vm::deleteCertificate,
+                                gamification = gamification,
+                                dailyTip = vm.currentDailyTip(),
+                                onClaimScratchReward = vm::claimDailyScratchReward,
+                                onShareQrPoster = { vm.shareQrStudyPoster(context) },
                                 onExploreLab = { vm.selectTab(AppRoute.HOME) }
                             )
                             AppRoute.FORMULAS -> FormulaSheetScreen(
@@ -305,7 +309,14 @@ class MainActivity : ComponentActivity() {
                                 isOnline = isOnline,
                                 adminSnapshot = adminSnapshot,
                                 onBack = { vm.selectTab(AppRoute.HOME) },
-                                onSubmitFeedback = vm::submitFeedback
+                                onSubmitFeedback = vm::submitFeedback,
+                                onOpenOwnerAdmin = vm::openOwnerAdmin,
+                                divyangMode = uiState.divyangMode,
+                                liteMode = uiState.liteMode,
+                                vaultCount = vaultItems.size,
+                                onToggleDivyangMode = vm::toggleDivyangMode,
+                                onToggleLiteMode = vm::toggleLiteMode,
+                                onClearOfflineCache = vm::clearDemoData
                             )
                             AppRoute.OWNER_ADMIN -> OwnerAdminScreen(
                                 language = uiState.language,
@@ -318,7 +329,14 @@ class MainActivity : ComponentActivity() {
                                 onAddCustomItem = vm::addCustomContent,
                                 onSetUpgradeDecision = vm::setUpgradeDecision,
                                 onSetAuditDecision = vm::setAuditDecision,
-                                onExportJson = vm::exportBackupJson
+                                onExportJson = vm::exportBackupJson,
+                                onExportCsv = vm::exportCsvReport,
+                                onSaveSheetsUrl = vm::saveSheetsWebhookUrl,
+                                onSaveShareUrl = vm::saveSharePortalUrl,
+                                onSyncSheetsNow = vm::syncToSheetsWebhook,
+                                onToggleQaItem = vm::toggleQaItem,
+                                onSaveBugNotes = vm::saveDeviceBugNotes,
+                                onClearDemoData = vm::clearDemoData
                             )
                         }
                     }

@@ -50,11 +50,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.engine.CareerInnovationCatalog
 import com.example.engine.OLabsExperiment
 import com.example.model.AppLanguage
 import com.example.model.FlameSalt
+import com.example.ui.components.OLabsPreviewThumbnail
 import com.example.ui.canvas3d.drawHistologySlideLab
 import com.example.ui.canvas3d.drawMetreBridgeLab
 import com.example.ui.canvas3d.drawRayOpticsBenchLab
@@ -137,22 +139,49 @@ fun VirtualLabScreen(
             )
         }
 
-        // 6 Practical Experiment Chips
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OLabsExperiment.entries.forEach { exp ->
-                FilterChip(
-                    selected = activeExp == exp,
-                    onClick = { activeExp = exp },
-                    label = { Text(if (isHindi) exp.titleHi else exp.titleEn) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = GoldContainer,
-                        selectedLabelColor = ChampagneGold
-                    ),
-                    modifier = Modifier.testTag("olab_chip_${exp.id}")
-                )
+        // OLabs-Style Visual Apparatus Grid (Tap real picture to switch experiment!)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OLabsExperiment.entries.chunked(2).forEach { rowExps ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowExps.forEach { exp ->
+                        val selected = activeExp == exp
+                        Card(
+                            onClick = { activeExp = exp },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (selected) GoldContainer else CardSlate),
+                            border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) LuxuryGold else SurfaceStroke),
+                            modifier = Modifier.weight(1f).testTag("olab_chip_${exp.id}")
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                OLabsPreviewThumbnail(
+                                    exp = exp,
+                                    modifier = Modifier.fillMaxWidth().height(76.dp)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(2.5.dp)
+                                        .background(if (selected) LuxuryGold else VerifiedMint.copy(alpha = 0.45f))
+                                )
+                                Text(
+                                    text = if (isHindi) exp.titleHi else exp.titleEn,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) ChampagneGold else TextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (rowExps.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
 
@@ -173,6 +202,31 @@ fun VirtualLabScreen(
                     OLabsExperiment.RAY_OPTICS_BENCH -> drawRayOpticsBenchLab(opticsU, mistakeMode, progress)
                     OLabsExperiment.HISTOLOGY_SLIDE -> drawHistologySlideLab(microZoom, mistakeMode, progress)
                 }
+            }
+        }
+
+        // Mandatory Educational Safety Disclaimer
+        Surface(
+            color = GoldContainer.copy(alpha = 0.7f),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, GoldBorder.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth().testTag("olab_safety_disclaimer")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.Warning, contentDescription = "Safety Disclaimer", tint = ChampagneGold, modifier = Modifier.size(16.dp))
+                Text(
+                    text = if (isHindi) {
+                        "केवल शैक्षणिक सिमुलेशन — वास्तविक प्रयोगशाला प्रयोग हमेशा शिक्षक की देखरेख में ही करें।"
+                    } else {
+                        "Educational simulation only—perform real lab experiments under teacher supervision."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ChampagneGold
+                )
             }
         }
 
