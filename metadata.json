@@ -1,0 +1,6 @@
+{
+  "name": "Bharat AI Visual Lab",
+  "description": "Free NCERT-grounded PCMB 3D Cinema & AI Visual Lab for JEE, NEET, and Olympiad students with Garib Chatra Data-Saver Lite Mode, Hindi/English voice narration, and 0% error deterministic math.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
